@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: antispam-phone-sim
+    runtime: docker
+    plan: free
+    region: virginia
+    healthCheckPath: /sim/health
+    envVars:
+      - key: ANTISPAM_API_URL
+        value: https://antispam-system.onrender.com

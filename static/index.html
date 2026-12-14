@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AntiSpam Phone Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --card: #1b2440;
+      --border: #2a365c;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #182246, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 18px 12px;
+    }
+    .app {
+      width: 100%;
+      max-width: 960px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; max-width: 420px; }
+    }
+    .phone {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 28px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      position: relative;
+      overflow: hidden;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      margin-right: 6px;
+    }
+    .dot.on { background: var(--green); }
+    .dot.off { background: var(--red); }
+
+    .identity {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .identity small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    .my-number { font-size: 22px; font-weight: 700; letter-spacing: .5px; margin: 2px 0; }
+    .my-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(59,130,246,.18); color: #93c5fd;
+      border: 1px solid rgba(59,130,246,.35);
+      cursor: pointer;
+    }
+    .badge.LEGITIMA { background: rgba(34,197,94,.16); color: #86efac; border-color: rgba(34,197,94,.35); }
+    .badge.SOSPECHOSA { background: rgba(245,158,11,.18); color: #fcd34d; border-color: rgba(245,158,11,.4); }
+    .badge.FRAUDULENTA { background: rgba(239,68,68,.2); color: #fca5a5; border-color: rgba(239,68,68,.45); }
+
+    .dial-input-wrap {
+      display: flex; gap: 8px; margin-bottom: 12px;
+    }
+    .dial-input {
+      flex: 1;
+      background: #0d1324;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 12px;
+      outline: none;
+      letter-spacing: 1px;
+    }
+    .dial-input:focus { border-color: var(--blue); }
+    .btn-clear {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 12px; padding: 0 12px; cursor: pointer; font-size: 16px;
+    }
+    .keypad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .key {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 600;
+      padding: 11px 0;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform .05s, background .15s;
+    }
+    .key:hover { background: #243055; }
+    .key:active { transform: scale(.96); }
+    .btn-call {
+      width: 100%;
+      background: var(--green);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 13px;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .btn-call:disabled { opacity: .5; cursor: not-allowed; }
+
+    .alert-banner {
+      margin-top: 12px;
+      background: rgba(239,68,68,.15);
+      border: 1px solid rgba(239,68,68,.5);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      display: none;
+    }
+    .alert-banner.show { display: block; }
+    .alert-banner strong { color: #fca5a5; }
+    .btn-appeal {
+      margin-top: 8px;
+      background: rgba(245,158,11,.2);
+      color: #fde68a;
+      border: 1px solid rgba(245,158,11,.45);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Call overlay inside phone */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11,16,32,.96);
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 36px 22px;
+      text-align: center;
+      z-index: 10;
+    }
+    .overlay.show { display: flex; }
+    .pulse {
+      width: 84px; height: 84px; border-radius: 50%;
+      background: rgba(59,130,246,.22);
+      border: 2px solid var(--blue);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      animation: pulse 1.3s infinite;
+    }
+    .pulse.green { background: rgba(34,197,94,.22); border-color: var(--green); }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(59,130,246,.5); }
+      70% { box-shadow: 0 0 0 18px rgba(59,130,246,0); }
+      100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
+    }
+    .call-actions { display: flex; gap: 18px; width: 100%; justify-content: center; }
+    .btn-circle {
+      border: none; border-radius: 999px; padding: 14px 26px;
+      font-weight: 700; font-size: 15px; cursor: pointer;
+    }
+    .btn-accept { background: var(--green); color: #052e16; }
+    .btn-hangup { background: var(--red); color: #fff; }
+    .timer { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: #86efac; }
+
+    /* Right side: Online users + History + Event log */
+    .side { display: flex; flex-direction: column; gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+    }
+    .panel h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; }
+    .list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+    .row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 12px; font-size: 13px;
+    }
+    .row-main { display: flex; flex-direction: column; }
+    .row-main small { color: var(--muted); font-size: 11px; }
+    .btn-mini {
+      border: none; border-radius: 8px; padding: 6px 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      background: var(--blue); color: #fff;
+    }
+    .btn-mini.warn { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+    .btn-mini:disabled { opacity: .45; cursor: not-allowed; }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      display: flex; flex-direction: column; gap: 6px;
+      max-height: 210px; overflow-y: auto;
+    }
+    .log-item { padding: 6px 8px; border-radius: 8px; background: #0d1324; border-left: 3px solid var(--blue); }
+    .log-item.ok { border-left-color: var(--green); }
+    .log-item.block { border-left-color: var(--red); }
+    .log-item.warn { border-left-color: var(--amber); }
+    .empty { color: var(--muted); font-size: 13px; }
+    select.cat {
+      background: #0d1324; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 4px 6px; font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Left: Smartphone -->
+    <div class="phone">
+      <div class="status-bar">
+        <span><span id="wsDot" class="dot"></span><span id="wsText">Conectando...</span></span>
+        <span>AntiSpam Sim</span>
+      </div>
+
+      <div class="identity">
+        <small>Tu linea asignada</small>
+        <div class="my-number" id="myNumber">---</div>
+        <div class="my-meta">
+          <span id="myName" style="font-size:13px;color:var(--muted);">Esperando asignacion...</span>
+          <span id="myRep" class="badge" title="Clic para actualizar reputacion" onclick="refreshMyRep()">Score: --</span>
+        </div>
+      </div>
+
+      <div class="dial-input-wrap">
+        <input id="dialInput" class="dial-input" placeholder="Numero destino" inputmode="numeric" />
+        <button class="btn-clear" onclick="clearInput()" title="Borrar">⌫</button>
+      </div>
+
+      <div class="keypad">
+        <button class="key" onclick="press('1')">1</button>
+        <button class="key" onclick="press('2')">2</button>
+        <button class="key" onclick="press('3')">3</button>
+        <button class="key" onclick="press('4')">4</button>
+        <button class="key" onclick="press('5')">5</button>
+        <button class="key" onclick="press('6')">6</button>
+        <button class="key" onclick="press('7')">7</button>
+        <button class="key" onclick="press('8')">8</button>
+        <button class="key" onclick="press('9')">9</button>
+        <button class="key" onclick="press('*')">*</button>
+        <button class="key" onclick="press('0')">0</button>
+        <button class="key" onclick="press('#')">#</button>
+      </div>
+
+      <button id="btnCall" class="btn-call" onclick="dial()">Llamar</button>
+
+      <div id="blockedBanner" class="alert-banner">
+        <div><strong>Llamada bloqueada por AntiSpam</strong></div>
+        <div id="blockedDetail" style="margin-top:4px;"></div>
+        <button class="btn-appeal" onclick="apelarMiLinea()">Apelar bloqueo (RF-13)</button>
+      </div>
+
+      <!-- Call Screen Overlay -->
+      <div id="callOverlay" class="overlay">
+        <div style="margin-top:16px;">
+          <div id="callStateLabel" style="color:var(--muted);font-size:13px;text-transform:uppercase;">Llamando</div>
+          <div id="callPeerName" style="font-size:22px;font-weight:700;margin-top:6px;">---</div>
+          <div id="callPeerNum" style="color:var(--muted);font-size:15px;margin-top:2px;">---</div>
+          <div id="callRepBadge" class="badge" style="display:inline-block;margin-top:10px;"></div>
+        </div>
+
+        <div id="callPulse" class="pulse">📞</div>
+        <div id="callTimer" class="timer" style="display:none;">00:00</div>
+
+        <div id="callButtons" class="call-actions"></div>
+      </div>
+    </div>
+
+    <!-- Right: Online Phones, Recent Calls & Event Log -->
+    <div class="side">
+      <div class="panel">
+        <h3>Telefonos en linea (<span id="onlineCount">0</span>)</h3>
+        <div id="onlineList" class="list">
+          <div class="empty">Abre otra pestana o comparte el enlace para llamar a otro usuario.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Historial reciente (Reportar SPAM)</h3>
+        <div id="historyList" class="list">
+          <div class="empty">Aun no hay llamadas en esta sesion.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Eventos AntiSpam en vivo</h3>
+        <div id="eventLog" class="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+    let me = null;
+    let activeCall = null;
+    let timerInterval = null;
+    let callSeconds = 0;
+    const history = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function logEvent(msg, cls = "") {
+      const div = document.createElement("div");
+      div.className = `log-item ${cls}`;
+      const hora = new Date().toLocaleTimeString();
+      div.textContent = `[${hora}] ${msg}`;
+      $("eventLog").prepend(div);
+    }
+
+    function connect() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => {
+        $("wsDot").className = "dot on";
+        $("wsText").textContent = "Conectado";
+      };
+      ws.onclose = () => {
+        $("wsDot").className = "dot off";
+        $("wsText").textContent = "Desconectado";
+        hideOverlay();
+        setTimeout(connect, 2500);
+      };
+      ws.onmessage = (ev) => handleMessage(JSON.parse(ev.data));
+    }
+
+    function handleMessage(m) {
+      if (m.type === "assigned") {
+        me = { numero: m.numero, usuario_id: m.usuario_id, troncal_id: m.troncal_id, nombre: m.nombre };
+        $("myNumber").textContent = m.numero;
+        $("myName").textContent = `${m.nombre} (${m.usuario_id})`;
+        renderOnline(m.online || []);
+        refreshMyRep();
+        logEvent(`Linea asignada: ${m.numero} (${m.nombre})`, "ok");
+      } else if (m.type === "presence") {
+        renderOnline(m.online || []);
+      } else if (m.type === "ringing_out") {
+        $("blockedBanner").classList.remove("show");
+        activeCall = { call_id: m.call_id, peer: m.destino, peerName: m.nombre_destino };
+        showOverlay("Llamando...", m.nombre_destino, m.destino, `Validado en ${m.latency_ms} ms`, false, [
+          { text: "Colgar", cls: "btn-hangup", fn: hangup },
+        ]);
+        logEvent(`Validacion PERMITIR (${m.latency_ms} ms) -> timbrando a ${m.destino}`, "ok");
+      } else if (m.type === "incoming_call") {
+        activeCall = { call_id: m.call_id, peer: m.origen, peerName: m.nombre_origen };
+        const rep = m.reputacion
+          ? `${m.reputacion.estado} (score ${m.reputacion.spam_score})`
+          : "Sin historial";
+        showOverlay("Llamada entrante", m.nombre_origen, m.origen, rep, false, [
+          { text: "Contestar", cls: "btn-accept", fn: acceptCall },
+          { text: "Rechazar", cls: "btn-hangup", fn: hangup },
+        ]);
+        logEvent(`Llamada entrante de ${m.origen} [${rep}]`, "warn");
+      } else if (m.type === "call_connected") {
+        $("callStateLabel").textContent = "En llamada";
+        $("callPulse").classList.add("green");
+        startTimer();
+        renderOverlayButtons([{ text: "Colgar", cls: "btn-hangup", fn: hangup }]);
+        logEvent(`Llamada conectada (${m.call_id})`, "ok");
+      } else if (m.type === "call_ended") {
+        stopTimer();
+        hideOverlay();
+        activeCall = null;
+        const peer = m.origen === me?.numero ? m.destino : m.origen;
+        const dir = m.origen === me?.numero ? "Saliente" : "Entrante";
+        history.unshift({ peer, dir, reason: m.reason, duracion: m.duracion_segundos });
+        renderHistory();
+        logEvent(`Llamada finalizada (${m.reason}, ${m.duracion_segundos}s, ${m.estado_contestacion})`);
+      } else if (m.type === "call_blocked") {
+        $("blockedBanner").classList.add("show");
+        const ttl = m.ttl_restante ? ` | TTL: ${m.ttl_restante}s` : "";
+        $("blockedDetail").textContent = `Motivo: ${m.motivo}${ttl} (${m.latency_ms} ms)`;
+        logEvent(`BLOQUEADA hacia ${m.destino}: ${m.motivo} (${m.latency_ms} ms)`, "block");
+        refreshMyRep();
+      } else if (m.type === "shield_blocked") {
+        logEvent(`Escudo AntiSpam intercepto llamada de ${m.origen} (${m.motivo})`, "block");
+      } else if (m.type === "cdr_saved") {
+        const rafaga = m.alerta_rafaga ? " | ALERTA RAFAGA!" : "";
+        logEvent(`CDR ${m.cdr_id} guardado (${m.duracion_segundos}s)${rafaga}`, m.alerta_rafaga ? "warn" : "ok");
+        refreshMyRep();
+      } else if (m.type === "error") {
+        logEvent(`Error: ${m.detail}`, "block");
+      }
+    }
+
+    function press(ch) { $("dialInput").value += ch; }
+    function clearInput() { $("dialInput").value = $("dialInput").value.slice(0, -1); }
+
+    function dial(numOverride) {
+      const destino = (numOverride || $("dialInput").value).trim();
+      if (!destino || !ws || ws.readyState !== 1) return;
+      $("dialInput").value = destino;
+      ws.send(JSON.stringify({ type: "dial", destino }));
+    }
+
+    function acceptCall() {
+      if (activeCall && ws) ws.send(JSON.stringify({ type: "accept", call_id: activeCall.call_id }));
+    }
+
+    function hangup() {
+      if (ws) ws.send(JSON.stringify({ type: "hangup", call_id: activeCall?.call_id || null }));
+    }
+
+    function showOverlay(label, name, num, repText, green, buttons) {
+      $("callStateLabel").textContent = label;
+      $("callPeerName").textContent = name || num;
+      $("callPeerNum").textContent = num;
+      $("callRepBadge").textContent = repText || "";
+      $("callRepBadge").style.display = repText ? "inline-block" : "none";
+      $("callPulse").className = green ? "pulse green" : "pulse";
+      $("callTimer").style.display = "none";
+      renderOverlayButtons(buttons);
+      $("callOverlay").classList.add("show");
+    }
+
+    function renderOverlayButtons(buttons) {
+      const wrap = $("callButtons");
+      wrap.innerHTML = "";
+      buttons.forEach((b) => {
+        const btn = document.createElement("button");
+        btn.className = `btn-circle ${b.cls}`;
+        btn.textContent = b.text;
+        btn.onclick = b.fn;
+        wrap.appendChild(btn);
+      });
+    }
+
+    function hideOverlay() { $("callOverlay").classList.remove("show"); }
+
+    function startTimer() {
+      callSeconds = 0;
+      $("callTimer").textContent = "00:00";
+      $("callTimer").style.display = "block";
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        callSeconds++;
+        const m = String(Math.floor(callSeconds / 60)).padStart(2, "0");
+        const s = String(callSeconds % 60).padStart(2, "0");
+        $("callTimer").textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function stopTimer() { clearInterval(timerInterval); timerInterval = null; }
+
+    function renderOnline(lista) {
+      $("onlineCount").textContent = lista.length;
+      const el = $("onlineList");
+      if (!lista.length) {
+        el.innerHTML = '<div class="empty">Abre otra pestana o comparte el enlace para llamar a otro usuario.</div>';
+        return;
+      }
+      el.innerHTML = "";
+      lista.forEach((u) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `
+          <div class="row-main">
+            <strong>${u.numero}</strong>
+            <small>${u.nombre} • ${u.estado === "busy" ? "En llamada" : "Disponible"}</small>
+          </div>
+        `;
+        const btn = document.createElement("button");
+        btn.className = "btn-mini";
+        btn.textContent = "Llamar";
+        btn.disabled = u.estado === "busy";
+        btn.onclick = () => dial(u.numero);
+        row.appendChild(btn);
+        el.appendChild(row);
+      });
+    }
+
+    function renderHistory() {
+      const el = $("historyList");
+      el.innerHTML = "";
+      history.slice(0, 8).forEach((h, idx) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `
+          <div class="row-main">
+            <strong>${h.peer}</strong>
+            <small>${h.dir} • ${h.reason} • ${h.duracion}s</small>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="cat-${idx}" class="cat">
+              <option value="ROBOCALL_MUDA">Robocall</option>
+              <option value="FRAUDE_SUPLANTACION">Fraude</option>
+              <option value="TELEMARKETING_NO_AUTORIZADO">Telemercadeo</option>
+              <option value="COBRANZA">Cobranza</option>
+            </select>
+            <button class="btn-mini warn" onclick="reportar('${h.peer}', ${idx})">Reportar</button>
+          </div>
+        `;
+        el.appendChild(row);
+      });
+    }
+
+    async function refreshMyRep() {
+      if (!me) return;
+      try {
+        const r = await fetch(`/sim/reputacion/${me.numero}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        const badge = $("myRep");
+        badge.className = `badge ${d.estado || ""}`;
+        badge.textContent = `${d.estado} (${d.spam_score})`;
+      } catch {}
+    }
+
+    async function reportar(numeroReportado, idx) {
+      if (!me) return;
+      const categoria = $(`cat-${idx}`).value;
+      const res = await fetch("/sim/reportar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          victima: me.numero,
+          numero_reportado: numeroReportado,
+          reportante_usuario_id: me.usuario_id,
+          categoria,
+          comentario: "Reporte desde simulador telefonico",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        logEvent(`Reportaste a ${numeroReportado} (${categoria}) -> nuevo score ${data.reputacion?.spam_score}`, "warn");
+      } else {
+        logEvent(`No se pudo reportar a ${numeroReportado}: ${data.detail}`, "block");
+      }
+    }
+
+    async function apelarMiLinea() {
+      if (!me) return;
+      const res = await fetch("/sim/apelar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          numero: me.numero,
+          usuario_id: me.usuario_id,
+          motivo: "Solicito revision de bloqueo desde el simulador telefonico",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        logEvent(`Apelacion radicada: ${data.apelacion_id} (PENDIENTE)`, "ok");
+      } else {
+        logEvent(`Error al apelar: ${data.detail}`, "block");
+      }
+    }
+
+    connect();
+  </script>
+</body>
+</html>
